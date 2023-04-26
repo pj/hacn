@@ -12,18 +12,17 @@ type PropsOperationState<'props> =
   { Props: 'props
     PrevProps: 'props option }
 
-let Props<'returnType > =
+let Props<'props> =
   let mutable prevProps = None
   Operation(
-    fun props ->
+    fun (props: 'props) ->
       let propsHook props =
-        let unboxedProps = unbox<'returnType> props
         match prevProps with
-        | None -> Some(unboxedProps)
+        | None -> Some(props)
         | Some (prevPropsValue) ->
           if not (shallowEqualObjects props prevPropsValue) then
-            prevProps <- Some (unboxedProps)
-            Some (unboxedProps)
+            prevProps <- Some (props)
+            Some (props)
           else
             None
       
@@ -36,7 +35,7 @@ let Props<'returnType > =
               LayoutEffect = None
               Hook = Some(propsHook)
           }),
-          (unbox<'returnType> props)
+          props
         )
       )
   )
@@ -138,7 +137,7 @@ let combinedSetResult wait1Ref wait2Ref (refToSet: Ref<'c option>) setResult (re
     setResult (value1, value2)
   | _ -> ()
 
-let combinedSideEffects (op1Func: OperationSideEffectsFunction<'a>) (op2Func: OperationSideEffectsFunction<'b>) wait1Ref wait2Ref setResult : OperationSideEffects<'a * 'b>=
+let combinedSideEffects (op1Func: OperationSideEffectsFunction<'props, 'a>) (op2Func: OperationSideEffectsFunction<'props, 'b>) wait1Ref wait2Ref setResult : OperationSideEffects<'props, 'a * 'b>=
   let op1SideEffects = op1Func (combinedSetResult wait1Ref wait2Ref wait1Ref setResult)
   let op2SideEffects = op2Func (combinedSetResult wait1Ref wait2Ref wait2Ref setResult)
 
@@ -153,7 +152,7 @@ let combinedSideEffects (op1Func: OperationSideEffectsFunction<'a>) (op2Func: Op
     Hook = None 
   }
 
-let Wait2<'a, 'b> (op1: Builder<'a>) (op2: Builder<'b>) : Builder<'a * 'b> =
+let Wait2<'a, 'b> (op1: Builder<'props, 'a>) (op2: Builder<'props, 'b>) : Builder<'props, 'a * 'b> =
   let wait1Ref = ref None
   let wait2Ref = ref None
   Operation (
@@ -197,7 +196,7 @@ let combinedAnySetResult (wait1Ref: 'a option ref) (wait2Ref: 'b option ref) (re
 
   setResult (wait1Ref.Value, wait2Ref.Value)
 
-let combinedAnySideEffects (op1Func: OperationSideEffectsFunction<'a>) (op2Func: OperationSideEffectsFunction<'b>) wait1Ref wait2Ref setResult : OperationSideEffects<'a option * 'b option>=
+let combinedAnySideEffects (op1Func: OperationSideEffectsFunction<'props, 'a>) (op2Func: OperationSideEffectsFunction<'props, 'b>) wait1Ref wait2Ref setResult : OperationSideEffects<'props, 'a option * 'b option>=
   let op1SideEffects = op1Func (combinedAnySetResult wait1Ref wait2Ref wait1Ref setResult)
   let op2SideEffects = op2Func (combinedAnySetResult wait1Ref wait2Ref wait2Ref setResult)
 
@@ -212,7 +211,7 @@ let combinedAnySideEffects (op1Func: OperationSideEffectsFunction<'a>) (op2Func:
     Hook = None 
   }
 
-let WaitAny2<'a, 'b> (op1: Builder<'a>) (op2: Builder<'b>) : Builder<'a option * 'b option> =
+let WaitAny2<'a, 'b> (op1: Builder<'props, 'a>) (op2: Builder<'props, 'b>) : Builder<'props, 'a option * 'b option> =
   let wait1Ref: 'a option ref = ref None
   let wait2Ref: 'b option ref = ref None
   Operation (

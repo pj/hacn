@@ -29,7 +29,7 @@ let wrapHook f hook =
     | None -> None
 
 
-let bind<'a, 'b> (underlyingOperation: Builder<'a>) (f: 'a -> Builder<'b>) : Builder<'b> =
+let bind<'props, 'a, 'b> (underlyingOperation: Builder<'props, 'a>) (f: 'a -> Builder<'props, 'b>) : Builder<'props, 'b> =
   match underlyingOperation with
   | Operation underlyingOperationData ->
     Execution (
@@ -231,28 +231,28 @@ let tryWith delayOperation f =
   | _ -> failwith (sprintf "Delay Operation not Delay %A" delayOperation)
 
 
-type ExperimentState = {
+type ExperimentState<'props> = {
   LastElement: ReactElement
-  Next: (obj -> ExecutionResult) option
+  Next: ('props -> ExecutionResult<'props>) option
   Started: bool
-  Hooks: (obj -> ExecutionResult option) list
-  PrevProps: obj option
+  Hooks: ('props -> ExecutionResult<'props> option) list
+  PrevProps: 'props option
   Disposers: array<Disposer option>
   LayoutDisposers: array<Disposer option>
 }
 
-type RunResult = {
+type RunResult<'props> = {
   Element: ReactElement
   Effects: (unit -> Disposer option) list
   LayoutEffects: (unit -> Disposer option) list
-  Hooks: (obj -> ExecutionResult option) list
+  Hooks: ('props -> ExecutionResult<'props> option) list
 }
 
-type Result = {
+type Result<'props> = {
   Element: ReactElement option
   Effects: (unit -> Disposer option) list
   LayoutEffects: (unit -> Disposer option) list
-  Hooks: (obj -> ExecutionResult option) list
+  Hooks: ('props -> ExecutionResult<'props> option) list
 }
 
 let rec runHooks hooks props =
@@ -263,7 +263,7 @@ let rec runHooks hooks props =
     let hooksResult = runHooks t props
     Option.orElse hooksResult result
 
-let rec processResults disposerIndex setNext started (results: (SetNext -> ExecutionSideEffects) list) =
+let rec processResults disposerIndex setNext started (results: (SetNext<'props> -> ExecutionSideEffects<'props>) list) =
   match results with
   | [] -> 
     {
@@ -327,7 +327,7 @@ let getFirst delayOperation =
   | _ -> failwith (sprintf "First operation from builder must be of type Delay: %A" delayOperation)
 
 
-let runNext setNext (componentStateRef : IRefValue<ExperimentState>) delayOperation props : RunResult =
+let runNext setNext (componentStateRef : IRefValue<ExperimentState<'props>>) delayOperation (props: 'props) : RunResult<'props> =
   if not componentStateRef.current.Started then
     componentStateRef.current <- {
       componentStateRef.current with 
@@ -374,7 +374,7 @@ let runNext setNext (componentStateRef : IRefValue<ExperimentState>) delayOperat
       Hooks = result.Hooks
   }
 
-let setNext (componentStateRef: IRefValue<ExperimentState>) triggerUpdate disposerIndex nextValues =
+let setNext (componentStateRef: IRefValue<ExperimentState<'props>>) triggerUpdate disposerIndex nextValues =
   let disposerLength = Array.length componentStateRef.current.Disposers
   let (updatedDisposers, updatedLayoutDisposers) =
     if disposerIndex < disposerLength then
@@ -400,7 +400,7 @@ let setNext (componentStateRef: IRefValue<ExperimentState>) triggerUpdate dispos
 
   triggerUpdate ()
 
-let handleEffects (componentStateRef: IRefValue<ExperimentState>) effects isLayout () =
+let handleEffects (componentStateRef: IRefValue<ExperimentState<'props>>) effects isLayout () =
   let newDisposers = List.map (fun e -> e ()) effects
   if isLayout then
     componentStateRef.current <- {
@@ -413,7 +413,7 @@ let handleEffects (componentStateRef: IRefValue<ExperimentState>) effects isLayo
           Disposers = Array.append componentStateRef.current.Disposers (List.toArray newDisposers)
         }
 
-let interpreter delayOperation (props: obj )= 
+let interpreter delayOperation (props: 'props )= 
   let componentStateRef =
     Fable.React.HookBindings.Hooks.useRef (
       { 

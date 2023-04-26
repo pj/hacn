@@ -29,7 +29,7 @@ type TestProps = {
   Value: string
 }
 
-let testInterpreter componentStateRef triggerRerender firstOperation (props: obj) =
+let testInterpreter componentStateRef triggerRerender firstOperation props =
   let result = runNext (setNext componentStateRef triggerRerender) componentStateRef firstOperation props
 
   result.Element
