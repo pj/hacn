@@ -8,10 +8,6 @@ open Fable.Core
 [<ImportMember("./propsCompare.js")>]
 let shallowEqualObjects (x: obj) (y: obj) : bool = jsNative
 
-type PropsOperationState<'props> =
-  { Props: 'props
-    PrevProps: 'props option }
-
 let Props<'props> =
   let mutable prevProps = None
   Operation(
